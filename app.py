@@ -1,8 +1,29 @@
 from flask import Flask, render_template_string, request, jsonify
 import random
 import os
+from datetime import datetime
 
 app = Flask(__name__)
+
+# ==============================
+# GEMEINSAME STATISTIK (SERVER-SPEICHER)
+# ==============================
+
+SERVER_SPIELE = []
+
+STUFE_LABELS = {
+    "sehr_leicht": "Sehr leicht",
+    "leicht": "Leicht",
+    "mittel": "Mittel",
+    "schwer": "Schwer",
+    "eigenes": "Eigenes Sudoku"
+}
+
+def formatiere_dauer(sekunden):
+    sekunden = max(0, int(sekunden or 0))
+    m = sekunden // 60
+    s = sekunden % 60
+    return f"{m:02d}:{s:02d}"
 
 # ==============================
 # SUDOKU-LOGIK & BACKTRACKING
@@ -124,7 +145,7 @@ HTML_PAGE = """
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sudoku-Studio – Spielen, Notizen &amp; Statistik</title>
+<title>Sudoku-Studio – Spielen, Notizen &amp; Bestenliste</title>
 <style>
   :root {
     --bg: #f5f4f0;
@@ -176,7 +197,7 @@ HTML_PAGE = """
   }
 
   main {
-    max-width: 880px;
+    max-width: 900px;
     margin: 28px auto;
     padding: 0 20px 60px;
   }
@@ -187,6 +208,31 @@ HTML_PAGE = """
     border-radius: 10px;
     padding: 24px;
     margin-bottom: 20px;
+  }
+
+  .login-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .login-row label {
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .login-row input {
+    padding: 9px 12px;
+    font-size: 14px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    min-width: 190px;
+    background: #fff;
+    color: var(--text);
   }
 
   .toolbar {
@@ -424,6 +470,21 @@ HTML_PAGE = """
     margin-top: 2px;
   }
 
+  .feed-list {
+    list-style: none;
+    padding: 0;
+    margin: 0 0 18px 0;
+  }
+
+  .feed-list li {
+    padding: 8px 12px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    margin-bottom: 8px;
+    font-size: 14px;
+  }
+
   .table-wrap {
     overflow-x: auto;
   }
@@ -483,11 +544,18 @@ HTML_PAGE = """
 
 <header>
   <h1>Sudoku-Studio</h1>
-  <p>Spielen, kleine Notizen am Feldrand setzen, Zeit stoppen &amp; Statistiken auswerten</p>
+  <p>Spielen, kleine Notizen setzen, Zeit stoppen &amp; gemeinsam im Team vergleichen</p>
 </header>
 
 <main>
   <section class="panel">
+    <div class="login-row">
+      <label for="spielerNameInput">Dein Name:</label>
+      <input type="text" id="spielerNameInput" placeholder="z. B. Paula" maxlength="30">
+      <button onclick="nameSpeichern()">Name übernehmen</button>
+      <span id="aktiverSpielerText" style="font-size: 13.5px; color: var(--muted);">Angemeldet als: Gast</span>
+    </div>
+
     <div class="toolbar">
       <select id="stufe">
         <option value="sehr_leicht">Sehr leicht</option>
@@ -535,21 +603,26 @@ HTML_PAGE = """
 
   <section class="panel">
     <div class="stats-header">
-      <h2>Deine Statistik</h2>
-      <button onclick="statistikZuruecksetzen()">Statistik löschen</button>
+      <h2>Statistik &amp; wer wie schnell war</h2>
+      <button onclick="ladeServerStatistik()">Aktualisieren</button>
     </div>
 
     <div class="kpi-grid" id="kpiGrid"></div>
+
+    <h3 style="margin: 0 0 10px 0; font-size: 16px;">Letzte Meldungen</h3>
+    <ul class="feed-list" id="meldungenListe">
+      <li>Noch keine Spiele eingetragen.</li>
+    </ul>
 
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Datum</th>
+            <th>Spieler</th>
             <th>Level</th>
             <th>Ergebnis</th>
             <th>Zeit</th>
-            <th>Details</th>
+            <th>Uhrzeit</th>
           </tr>
         </thead>
         <tbody id="statsBody"></tbody>
@@ -559,7 +632,7 @@ HTML_PAGE = """
 </main>
 
 <script>
-  const STORAGE_KEY = "sudoku_studio_stats_v1";
+  const NAME_STORAGE_KEY = "sudoku_studio_spieler_name_v1";
   const STUFE_LABELS = {
     sehr_leicht: "Sehr leicht",
     leicht: "Leicht",
@@ -568,19 +641,47 @@ HTML_PAGE = """
     eigenes: "Eigenes Sudoku"
   };
 
+  let spielerName = "Gast";
   let musterLoesung = null;
   let vorgabeMaske = Array.from({ length: 9 }, () => Array(9).fill(false));
   let werteBrett = Array.from({ length: 9 }, () => Array(9).fill(0));
   let notizenBrett = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
-  let zustandMaske = Array.from({ length: 9 }, () => Array(9).fill("")); // "", "solved", "hinted"
+  let zustandMaske = Array.from({ length: 9 }, () => Array(9).fill(""));
 
   let ausgewaehlt = { r: 0, c: 0 };
-  let eingabeModus = "normal"; // "normal" | "notiz"
+  let eingabeModus = "normal";
   let aktuellesLevel = "leicht";
   let rundeAbgeschlossen = false;
 
   let sekundenVerstrichen = 0;
   let timerInterval = null;
+
+  function holeAktuellenNamen() {
+    const inp = document.getElementById("spielerNameInput");
+    const val = (inp && inp.value ? inp.value : spielerName).trim();
+    return val || "Gast";
+  }
+
+  function nameSpeichern() {
+    const name = holeAktuellenNamen();
+    spielerName = name;
+    document.getElementById("spielerNameInput").value = name;
+    document.getElementById("aktiverSpielerText").textContent = "Angemeldet als: " + name;
+    try {
+      localStorage.setItem(NAME_STORAGE_KEY, name);
+    } catch (e) {}
+    ladeServerStatistik();
+  }
+
+  function initialisiereName() {
+    let gespeichert = "";
+    try {
+      gespeichert = localStorage.getItem(NAME_STORAGE_KEY) || "";
+    } catch (e) {}
+    spielerName = gespeichert.trim() || "Gast";
+    document.getElementById("spielerNameInput").value = gespeichert;
+    document.getElementById("aktiverSpielerText").textContent = "Angemeldet als: " + spielerName;
+  }
 
   function formatiereZeit(sek) {
     const m = Math.floor(sek / 60);
@@ -609,102 +710,87 @@ HTML_PAGE = """
     }
   }
 
-  function ladeStatistik() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function speichereStatistik(eintraege) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(eintraege));
-    } catch (e) {
-      // Ignorieren, falls Speicher blockiert ist
-    }
-  }
-
-  function erfasseSpielErgebnis(gewonnen, detailsText) {
+  async function erfasseSpielErgebnis(gewonnen, detailsText) {
     if (rundeAbgeschlossen) return;
     rundeAbgeschlossen = true;
     stoppeTimer();
 
-    const eintraege = ladeStatistik();
-    eintraege.unshift({
-      datum: new Date().toLocaleString("de-DE", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-      }),
-      level: STUFE_LABELS[aktuellesLevel] || aktuellesLevel,
-      gewonnen: Boolean(gewonnen),
-      sekunden: sekundenVerstrichen,
-      details: detailsText || ""
+    const name = holeAktuellenNamen();
+    await fetch("/api/statistik", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        spieler: name,
+        level: aktuellesLevel,
+        gewonnen: Boolean(gewonnen),
+        sekunden: sekundenVerstrichen,
+        details: detailsText || ""
+      })
     });
 
-    speichereStatistik(eintraege.slice(0, 100));
-    rendereStatistik();
+    await ladeServerStatistik();
   }
 
-  function statistikZuruecksetzen() {
-    speichereStatistik([]);
-    rendereStatistik();
-    setStatus("Statistik wurde zurückgesetzt.", "");
-  }
+  async function ladeServerStatistik() {
+    const res = await fetch("/api/statistik");
+    const data = await res.json();
+    const eintraege = Array.isArray(data.eintraege) ? data.eintraege : [];
 
-  function rendereStatistik() {
-    const eintraege = ladeStatistik();
-    const gesamt = eintraege.length;
-    const siege = eintraege.filter(x => x.gewonnen).length;
-    const niederlagen = gesamt - siege;
-    const siegZeiten = eintraege.filter(x => x.gewonnen && typeof x.sekunden === "number").map(x => x.sekunden);
-
-    const besteZeit = siegZeiten.length > 0 ? formatiereZeit(Math.min(...siegZeiten)) : "–";
-    const schnittZeit = siegZeiten.length > 0
-      ? formatiereZeit(Math.round(siegZeiten.reduce((a, b) => a + b, 0) / siegZeiten.length))
-      : "–";
+    const aktueller = holeAktuellenNamen();
+    const meineSpiele = eintraege.filter(x => (x.spieler || "").toLowerCase() === aktueller.toLowerCase());
+    const meineSiege = meineSpiele.filter(x => x.gewonnen).length;
+    const meineNiederlagen = meineSpiele.length - meineSiege;
+    const meineSiegZeiten = meineSpiele.filter(x => x.gewonnen).map(x => x.sekunden);
+    const meineBesteZeit = meineSiegZeiten.length > 0 ? formatiereZeit(Math.min(...meineSiegZeiten)) : "–";
 
     document.getElementById("kpiGrid").innerHTML = `
       <div class="kpi-card">
-        <div class="kpi-label">Spiele gesamt</div>
-        <div class="kpi-value">${gesamt}</div>
+        <div class="kpi-label">Deine Spiele (${aktueller})</div>
+        <div class="kpi-value">${meineSpiele.length}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Gewonnen</div>
-        <div class="kpi-value">${siege}</div>
+        <div class="kpi-label">Deine Siege</div>
+        <div class="kpi-value">${meineSiege}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Verloren</div>
-        <div class="kpi-value">${niederlagen}</div>
+        <div class="kpi-label">Deine Niederlagen</div>
+        <div class="kpi-value">${meineNiederlagen}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Beste Siegzeit</div>
-        <div class="kpi-value">${besteZeit}</div>
+        <div class="kpi-label">Deine Bestzeit</div>
+        <div class="kpi-value">${meineBesteZeit}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Ø Siegzeit</div>
-        <div class="kpi-value">${schnittZeit}</div>
+        <div class="kpi-label">Spiele gesamt (alle)</div>
+        <div class="kpi-value">${eintraege.length}</div>
       </div>
     `;
 
+    const meldungenEl = document.getElementById("meldungenListe");
+    if (eintraege.length === 0) {
+      meldungenEl.innerHTML = "<li>Noch keine Spiele eingetragen.</li>";
+    } else {
+      meldungenEl.innerHTML = eintraege.slice(0, 6).map(item => {
+        const satz = item.gewonnen
+          ? `<strong>${item.spieler}</strong> hat das Sudoku auf Level <strong>${item.level_label}</strong> in <strong>${item.zeit_text}</strong> gelöst.`
+          : `<strong>${item.spieler}</strong> hat die Runde auf Level <strong>${item.level_label}</strong> nach <strong>${item.zeit_text}</strong> verloren.`;
+        return `<li>${satz}</li>`;
+      }).join("");
+    }
+
     const tbody = document.getElementById("statsBody");
     if (eintraege.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="5">Noch keine abgeschlossenen Spiele gespeichert.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="5">Noch keine Einträge vorhanden.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = eintraege.slice(0, 20).map(item => `
+    tbody.innerHTML = eintraege.slice(0, 25).map(item => `
       <tr>
-        <td>${item.datum}</td>
-        <td>${item.level}</td>
+        <td><strong>${item.spieler}</strong></td>
+        <td>${item.level_label}</td>
         <td><span class="${item.gewonnen ? "badge-win" : "badge-loss"}">${item.gewonnen ? "Gewonnen" : "Verloren"}</span></td>
-        <td>${formatiereZeit(item.sekunden || 0)}</td>
-        <td>${item.details || ""}</td>
+        <td>${item.zeit_text}</td>
+        <td>${item.uhrzeit}</td>
       </tr>
     `).join("");
   }
@@ -1086,7 +1172,8 @@ HTML_PAGE = """
   }
 
   baueFeld();
-  rendereStatistik();
+  initialisiereName();
+  ladeServerStatistik();
   neuesSudoku();
 </script>
 
@@ -1121,6 +1208,32 @@ def api_loesen():
         "loesung": loesung,
         "nachricht": nachricht
     })
+
+@app.route("/api/statistik", methods=["GET", "POST"])
+def api_statistik():
+    if request.method == "POST":
+        daten = request.get_json(silent=True) or {}
+        spieler = str(daten.get("spieler") or "Gast").strip()[:30] or "Gast"
+        level = str(daten.get("level") or "leicht")
+        gewonnen = bool(daten.get("gewonnen", False))
+        sekunden = max(0, int(daten.get("sekunden") or 0))
+        details = str(daten.get("details") or "")[:80]
+
+        eintrag = {
+            "spieler": spieler,
+            "level": level,
+            "level_label": STUFE_LABELS.get(level, level),
+            "gewonnen": gewonnen,
+            "sekunden": sekunden,
+            "zeit_text": formatiere_dauer(sekunden),
+            "uhrzeit": datetime.now().strftime("%H:%M"),
+            "details": details
+        }
+        SERVER_SPIELE.insert(0, eintrag)
+        del SERVER_SPIELE[200:]
+        return jsonify({"ok": True, "eintrag": eintrag})
+
+    return jsonify({"eintraege": SERVER_SPIELE})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
