@@ -124,7 +124,7 @@ HTML_PAGE = """
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sudoku-Studio – Spielen, Hilfe holen &amp; Lösen</title>
+<title>Sudoku-Studio – Spielen, Notizen &amp; Statistik</title>
 <style>
   :root {
     --bg: #f5f4f0;
@@ -176,8 +176,8 @@ HTML_PAGE = """
   }
 
   main {
-    max-width: 820px;
-    margin: 30px auto;
+    max-width: 880px;
+    margin: 28px auto;
     padding: 0 20px 60px;
   }
 
@@ -186,6 +186,7 @@ HTML_PAGE = """
     border: 1px solid var(--line);
     border-radius: 10px;
     padding: 24px;
+    margin-bottom: 20px;
   }
 
   .toolbar {
@@ -197,9 +198,30 @@ HTML_PAGE = """
   }
 
   .toolbar.secondary {
-    margin-bottom: 20px;
+    margin-bottom: 16px;
     padding-bottom: 16px;
     border-bottom: 1px solid var(--line);
+  }
+
+  .meta-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .timer-box {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--subtle);
+    padding: 6px 12px;
+    border-radius: 7px;
   }
 
   select, button {
@@ -233,36 +255,47 @@ HTML_PAGE = """
     color: var(--hint-text);
   }
 
+  button.active-mode {
+    background: var(--strong);
+    border-color: var(--strong);
+    color: #fff;
+  }
+
   .board-wrap {
     display: flex;
     justify-content: center;
-    margin: 8px 0 20px 0;
+    margin: 8px 0 18px 0;
   }
 
   .sudoku-grid {
     display: grid;
-    grid-template-columns: repeat(9, 46px);
-    grid-template-rows: repeat(9, 46px);
+    grid-template-columns: repeat(9, 48px);
+    grid-template-rows: repeat(9, 48px);
     border: 2px solid var(--strong);
     background: var(--strong);
   }
 
   .cell {
-    width: 46px;
-    height: 46px;
-    text-align: center;
-    font-size: 19px;
+    position: relative;
+    width: 48px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
     font-weight: 600;
     font-family: "SFMono-Regular", Consolas, monospace;
     border: 1px solid #c8c4bc;
     background: #fff;
     color: var(--text);
-    outline: none;
-    padding: 0;
+    cursor: pointer;
+    user-select: none;
   }
 
-  .cell:focus {
+  .cell.selected {
     background: var(--primary-soft);
+    box-shadow: inset 0 0 0 2px var(--primary);
+    z-index: 2;
   }
 
   .cell.border-right {
@@ -294,6 +327,40 @@ HTML_PAGE = """
     color: var(--err-text);
   }
 
+  .notes-grid {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    padding: 2px;
+    pointer-events: none;
+  }
+
+  .note-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    line-height: 1;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .keypad {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+
+  .keypad button {
+    min-width: 42px;
+    padding: 8px 11px;
+    font-family: "SFMono-Regular", Consolas, monospace;
+  }
+
   .status {
     padding: 13px 16px;
     border-radius: 8px;
@@ -318,15 +385,96 @@ HTML_PAGE = """
     color: var(--err-text);
   }
 
-  @media (max-width: 520px) {
+  .stats-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .stats-header h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .kpi-card {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .kpi-value {
+    font-size: 20px;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  th {
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .badge-win {
+    color: var(--solved-text);
+    background: var(--solved-bg);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  .badge-loss {
+    color: var(--err-text);
+    background: var(--err-bg);
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  @media (max-width: 540px) {
     .sudoku-grid {
-      grid-template-columns: repeat(9, 34px);
-      grid-template-rows: repeat(9, 34px);
+      grid-template-columns: repeat(9, 35px);
+      grid-template-rows: repeat(9, 35px);
     }
     .cell {
-      width: 34px;
-      height: 34px;
-      font-size: 15px;
+      width: 35px;
+      height: 35px;
+      font-size: 16px;
+    }
+    .note-item {
+      font-size: 8px;
     }
   }
 </style>
@@ -335,7 +483,7 @@ HTML_PAGE = """
 
 <header>
   <h1>Sudoku-Studio</h1>
-  <p>Sudokus selber lösen, ein Feld als Hilfe aufdecken, komplett lösen oder eigene Sudokus eingeben</p>
+  <p>Spielen, kleine Notizen am Feldrand setzen, Zeit stoppen &amp; Statistiken auswerten</p>
 </header>
 
 <main>
@@ -353,22 +501,230 @@ HTML_PAGE = """
     </div>
 
     <div class="toolbar secondary">
+      <button id="modeNormalBtn" class="active-mode" onclick="setzeModus('normal')">Modus: Zahl setzen</button>
+      <button id="modeNotizBtn" onclick="setzeModus('notiz')">Modus: Kleine Notizen</button>
       <button class="hint" onclick="feldHilfe()">Hilfe: 1 Feld offenbaren</button>
       <button onclick="pruefeFortschritt()">Zwischenstand prüfen</button>
       <button class="primary" onclick="allesLoesen()">Ganzes Sudoku lösen</button>
+    </div>
+
+    <div class="meta-bar">
+      <span id="modusHinweis">Aktiver Modus: Hauptzahl eintragen (Tastatur 1–9, N für Notiz-Modus, Backspace/Entf zum Löschen)</span>
+      <div class="timer-box" id="timerDisplay">Zeit: 00:00</div>
     </div>
 
     <div class="board-wrap">
       <div class="sudoku-grid" id="grid"></div>
     </div>
 
+    <div class="keypad" aria-label="Schnelleingabe">
+      <button onclick="eingabeZahl(1)">1</button>
+      <button onclick="eingabeZahl(2)">2</button>
+      <button onclick="eingabeZahl(3)">3</button>
+      <button onclick="eingabeZahl(4)">4</button>
+      <button onclick="eingabeZahl(5)">5</button>
+      <button onclick="eingabeZahl(6)">6</button>
+      <button onclick="eingabeZahl(7)">7</button>
+      <button onclick="eingabeZahl(8)">8</button>
+      <button onclick="eingabeZahl(9)">9</button>
+      <button onclick="loescheAusgewaehltesFeld()">Löschen</button>
+    </div>
+
     <div class="status" id="status">Lade Sudoku...</div>
+  </section>
+
+  <section class="panel">
+    <div class="stats-header">
+      <h2>Deine Statistik</h2>
+      <button onclick="statistikZuruecksetzen()">Statistik löschen</button>
+    </div>
+
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th>Level</th>
+            <th>Ergebnis</th>
+            <th>Zeit</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="statsBody"></tbody>
+      </table>
+    </div>
   </section>
 </main>
 
 <script>
-  let musterLoesung = null; // Gespeicherte Lösung für generierte Sudokus
+  const STORAGE_KEY = "sudoku_studio_stats_v1";
+  const STUFE_LABELS = {
+    sehr_leicht: "Sehr leicht",
+    leicht: "Leicht",
+    mittel: "Mittel",
+    schwer: "Schwer",
+    eigenes: "Eigenes Sudoku"
+  };
+
+  let musterLoesung = null;
   let vorgabeMaske = Array.from({ length: 9 }, () => Array(9).fill(false));
+  let werteBrett = Array.from({ length: 9 }, () => Array(9).fill(0));
+  let notizenBrett = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+  let zustandMaske = Array.from({ length: 9 }, () => Array(9).fill("")); // "", "solved", "hinted"
+
+  let ausgewaehlt = { r: 0, c: 0 };
+  let eingabeModus = "normal"; // "normal" | "notiz"
+  let aktuellesLevel = "leicht";
+  let rundeAbgeschlossen = false;
+
+  let sekundenVerstrichen = 0;
+  let timerInterval = null;
+
+  function formatiereZeit(sek) {
+    const m = Math.floor(sek / 60);
+    const s = sek % 60;
+    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+  }
+
+  function starteTimer(reset = false) {
+    if (reset) {
+      sekundenVerstrichen = 0;
+      document.getElementById("timerDisplay").textContent = "Zeit: 00:00";
+    }
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (!rundeAbgeschlossen) {
+        sekundenVerstrichen++;
+        document.getElementById("timerDisplay").textContent = "Zeit: " + formatiereZeit(sekundenVerstrichen);
+      }
+    }, 1000);
+  }
+
+  function stoppeTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function ladeStatistik() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function speichereStatistik(eintraege) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(eintraege));
+    } catch (e) {
+      // Ignorieren, falls Speicher blockiert ist
+    }
+  }
+
+  function erfasseSpielErgebnis(gewonnen, detailsText) {
+    if (rundeAbgeschlossen) return;
+    rundeAbgeschlossen = true;
+    stoppeTimer();
+
+    const eintraege = ladeStatistik();
+    eintraege.unshift({
+      datum: new Date().toLocaleString("de-DE", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      }),
+      level: STUFE_LABELS[aktuellesLevel] || aktuellesLevel,
+      gewonnen: Boolean(gewonnen),
+      sekunden: sekundenVerstrichen,
+      details: detailsText || ""
+    });
+
+    speichereStatistik(eintraege.slice(0, 100));
+    rendereStatistik();
+  }
+
+  function statistikZuruecksetzen() {
+    speichereStatistik([]);
+    rendereStatistik();
+    setStatus("Statistik wurde zurückgesetzt.", "");
+  }
+
+  function rendereStatistik() {
+    const eintraege = ladeStatistik();
+    const gesamt = eintraege.length;
+    const siege = eintraege.filter(x => x.gewonnen).length;
+    const niederlagen = gesamt - siege;
+    const siegZeiten = eintraege.filter(x => x.gewonnen && typeof x.sekunden === "number").map(x => x.sekunden);
+
+    const besteZeit = siegZeiten.length > 0 ? formatiereZeit(Math.min(...siegZeiten)) : "–";
+    const schnittZeit = siegZeiten.length > 0
+      ? formatiereZeit(Math.round(siegZeiten.reduce((a, b) => a + b, 0) / siegZeiten.length))
+      : "–";
+
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Spiele gesamt</div>
+        <div class="kpi-value">${gesamt}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Gewonnen</div>
+        <div class="kpi-value">${siege}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Verloren</div>
+        <div class="kpi-value">${niederlagen}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Beste Siegzeit</div>
+        <div class="kpi-value">${besteZeit}</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ø Siegzeit</div>
+        <div class="kpi-value">${schnittZeit}</div>
+      </div>
+    `;
+
+    const tbody = document.getElementById("statsBody");
+    if (eintraege.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5">Noch keine abgeschlossenen Spiele gespeichert.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = eintraege.slice(0, 20).map(item => `
+      <tr>
+        <td>${item.datum}</td>
+        <td>${item.level}</td>
+        <td><span class="${item.gewonnen ? "badge-win" : "badge-loss"}">${item.gewonnen ? "Gewonnen" : "Verloren"}</span></td>
+        <td>${formatiereZeit(item.sekunden || 0)}</td>
+        <td>${item.details || ""}</td>
+      </tr>
+    `).join("");
+  }
+
+  function setzeModus(neuerModus) {
+    eingabeModus = neuerModus;
+    const normalBtn = document.getElementById("modeNormalBtn");
+    const notizBtn = document.getElementById("modeNotizBtn");
+    const hinweis = document.getElementById("modusHinweis");
+
+    if (neuerModus === "notiz") {
+      normalBtn.classList.remove("active-mode");
+      notizBtn.classList.add("active-mode");
+      hinweis.textContent = "Aktiver Modus: Kleine Notizen (Zahlen 1–9 werden klein am Feldrand ein-/ausgeblendet)";
+    } else {
+      notizBtn.classList.remove("active-mode");
+      normalBtn.classList.add("active-mode");
+      hinweis.textContent = "Aktiver Modus: Hauptzahl eintragen (Tastatur 1–9, N für Notiz-Modus, Backspace/Entf zum Löschen)";
+    }
+  }
 
   function baueFeld() {
     const grid = document.getElementById("grid");
@@ -376,47 +732,38 @@ HTML_PAGE = """
 
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
-        const input = document.createElement("input");
-        input.type = "text";
-        input.inputMode = "numeric";
-        input.maxLength = 1;
-        input.className = "cell";
-        input.dataset.r = r;
-        input.dataset.c = c;
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.tabIndex = 0;
+        cell.dataset.r = r;
+        cell.dataset.c = c;
 
-        if (c === 2 || c === 5) input.classList.add("border-right");
-        if (r === 2 || r === 5) input.classList.add("border-bottom");
+        if (c === 2 || c === 5) cell.classList.add("border-right");
+        if (r === 2 || r === 5) cell.classList.add("border-bottom");
 
-        input.addEventListener("input", () => {
-          const bereinigt = input.value.replace(/[^1-9]/g, "");
-          input.value = bereinigt.slice(0, 1);
-          input.classList.remove("solved", "hinted", "conflict");
-          markiereKonflikte();
-          pruefeObFertig();
+        cell.addEventListener("click", () => {
+          ausgewaehlt = { r, c };
+          aktualisiereAuswahl();
         });
 
-        grid.appendChild(input);
+        grid.appendChild(cell);
       }
     }
+    aktualisiereAuswahl();
+  }
+
+  function aktualisiereAuswahl() {
+    document.querySelectorAll(".cell").forEach(cell => {
+      const r = parseInt(cell.dataset.r, 10);
+      const c = parseInt(cell.dataset.c, 10);
+      cell.classList.toggle("selected", r === ausgewaehlt.r && c === ausgewaehlt.c);
+    });
   }
 
   function setStatus(text, typ) {
     const el = document.getElementById("status");
     el.textContent = text;
     el.className = "status" + (typ ? " " + typ : "");
-  }
-
-  function leseBrett() {
-    const brett = Array.from({ length: 9 }, () => Array(9).fill(0));
-    document.querySelectorAll(".cell").forEach(inp => {
-      const r = parseInt(inp.dataset.r, 10);
-      const c = parseInt(inp.dataset.c, 10);
-      const val = parseInt(inp.value, 10);
-      if (!isNaN(val) && val >= 1 && val <= 9) {
-        brett[r][c] = val;
-      }
-    });
-    return brett;
   }
 
   function hatKonfliktAn(brett, r, c) {
@@ -438,42 +785,142 @@ HTML_PAGE = """
     return false;
   }
 
-  function markiereKonflikte() {
-    const brett = leseBrett();
-    let anzahlKonflikte = 0;
+  function zaehleKonflikte() {
+    let anzahl = 0;
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (hatKonfliktAn(werteBrett, r, c)) anzahl++;
+      }
+    }
+    return anzahl;
+  }
 
-    document.querySelectorAll(".cell").forEach(inp => {
-      const r = parseInt(inp.dataset.r, 10);
-      const c = parseInt(inp.dataset.c, 10);
-      inp.classList.remove("conflict");
-      if (hatKonfliktAn(brett, r, c)) {
-        inp.classList.add("conflict");
-        anzahlKonflikte++;
+  function rendereBrett() {
+    document.querySelectorAll(".cell").forEach(cell => {
+      const r = parseInt(cell.dataset.r, 10);
+      const c = parseInt(cell.dataset.c, 10);
+      const val = werteBrett[r][c];
+      const notizen = notizenBrett[r][c];
+
+      cell.classList.remove("given", "solved", "hinted", "conflict");
+      if (vorgabeMaske[r][c]) cell.classList.add("given");
+      if (zustandMaske[r][c] === "solved") cell.classList.add("solved");
+      if (zustandMaske[r][c] === "hinted") cell.classList.add("hinted");
+      if (hatKonfliktAn(werteBrett, r, c)) cell.classList.add("conflict");
+
+      if (val !== 0) {
+        cell.textContent = String(val);
+      } else if (notizen.size > 0) {
+        cell.innerHTML = "";
+        const ng = document.createElement("div");
+        ng.className = "notes-grid";
+        for (let n = 1; n <= 9; n++) {
+          const item = document.createElement("div");
+          item.className = "note-item";
+          item.textContent = notizen.has(n) ? String(n) : "";
+          ng.appendChild(item);
+        }
+        cell.appendChild(ng);
+      } else {
+        cell.textContent = "";
       }
     });
-
-    if (anzahlKonflikte > 0) {
-      setStatus("Achtung: Mindestens eine Zahl steht doppelt in Zeile, Spalte oder 3×3-Block.", "err");
-      return true;
-    }
-    return false;
+    aktualisiereAuswahl();
   }
 
   function pruefeObFertig() {
-    const brett = leseBrett();
     for (let r = 0; r < 9; r++) {
       for (let c = 0; c < 9; c++) {
-        if (brett[r][c] === 0 || hatKonfliktAn(brett, r, c)) {
+        if (werteBrett[r][c] === 0 || hatKonfliktAn(werteBrett, r, c)) {
           return false;
         }
       }
     }
-    setStatus("Glückwunsch! Das Sudoku ist vollständig und fehlerfrei gelöst.", "ok");
+    setStatus(`Glückwunsch! Sudoku in ${formatiereZeit(sekundenVerstrichen)} fehlerfrei gelöst.`, "ok");
+    erfasseSpielErgebnis(true, "Fehlerfrei gelöst");
     return true;
   }
 
+  function eingabeZahl(zahl) {
+    if (zahl < 1 || zahl > 9) return;
+    const { r, c } = ausgewaehlt;
+    if (vorgabeMaske[r][c]) {
+      setStatus("Vorgabezahlen können nicht überschrieben werden.", "warn");
+      return;
+    }
+
+    if (eingabeModus === "notiz") {
+      if (werteBrett[r][c] !== 0) {
+        werteBrett[r][c] = 0;
+        zustandMaske[r][c] = "";
+      }
+      if (notizenBrett[r][c].has(zahl)) {
+        notizenBrett[r][c].delete(zahl);
+      } else {
+        notizenBrett[r][c].add(zahl);
+      }
+    } else {
+      notizenBrett[r][c].clear();
+      werteBrett[r][c] = (werteBrett[r][c] === zahl) ? 0 : zahl;
+      zustandMaske[r][c] = "";
+    }
+
+    rendereBrett();
+
+    if (zaehleKonflikte() > 0) {
+      setStatus("Achtung: Mindestens eine Zahl steht doppelt in Zeile, Spalte oder 3×3-Block.", "err");
+    } else if (!rundeAbgeschlossen) {
+      pruefeObFertig();
+    }
+  }
+
+  function loescheAusgewaehltesFeld() {
+    const { r, c } = ausgewaehlt;
+    if (vorgabeMaske[r][c]) {
+      setStatus("Vorgabezahlen können nicht gelöscht werden.", "warn");
+      return;
+    }
+    werteBrett[r][c] = 0;
+    notizenBrett[r][c].clear();
+    zustandMaske[r][c] = "";
+    rendereBrett();
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+
+    if (e.key >= "1" && e.key <= "9") {
+      e.preventDefault();
+      eingabeZahl(parseInt(e.key, 10));
+    } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
+      e.preventDefault();
+      loescheAusgewaehltesFeld();
+    } else if (e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      setzeModus(eingabeModus === "notiz" ? "normal" : "notiz");
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      ausgewaehlt.r = (ausgewaehlt.r + 8) % 9;
+      aktualisiereAuswahl();
+    } else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      ausgewaehlt.r = (ausgewaehlt.r + 1) % 9;
+      aktualisiereAuswahl();
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      ausgewaehlt.c = (ausgewaehlt.c + 8) % 9;
+      aktualisiereAuswahl();
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      ausgewaehlt.c = (ausgewaehlt.c + 1) % 9;
+      aktualisiereAuswahl();
+    }
+  });
+
   async function neuesSudoku() {
     const stufe = document.getElementById("stufe").value;
+    aktuellesLevel = stufe;
+    rundeAbgeschlossen = false;
     setStatus("Erstelle neues Sudoku...", "");
 
     const res = await fetch("/api/neu?stufe=" + encodeURIComponent(stufe));
@@ -481,53 +928,59 @@ HTML_PAGE = """
 
     musterLoesung = data.loesung;
     vorgabeMaske = Array.from({ length: 9 }, () => Array(9).fill(false));
+    werteBrett = Array.from({ length: 9 }, () => Array(9).fill(0));
+    notizenBrett = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    zustandMaske = Array.from({ length: 9 }, () => Array(9).fill(""));
 
-    document.querySelectorAll(".cell").forEach(inp => {
-      const r = parseInt(inp.dataset.r, 10);
-      const c = parseInt(inp.dataset.c, 10);
-      const val = data.aufgabe[r][c];
-      inp.classList.remove("given", "solved", "hinted", "conflict");
-
-      if (val !== 0) {
-        inp.value = String(val);
-        inp.classList.add("given");
-        vorgabeMaske[r][c] = true;
-      } else {
-        inp.value = "";
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const val = data.aufgabe[r][c];
+        if (val !== 0) {
+          werteBrett[r][c] = val;
+          vorgabeMaske[r][c] = true;
+        }
       }
-    });
+    }
 
-    setStatus("Neues Sudoku bereit. Du kannst direkt eintippen oder dir Hilfe holen.", "");
+    starteTimer(true);
+    rendereBrett();
+    setStatus("Neues Sudoku bereit. Viel Erfolg!", "");
   }
 
   function eigenesSudokuStarten() {
+    aktuellesLevel = "eigenes";
+    rundeAbgeschlossen = false;
     musterLoesung = null;
     vorgabeMaske = Array.from({ length: 9 }, () => Array(9).fill(false));
-    document.querySelectorAll(".cell").forEach(inp => {
-      inp.value = "";
-      inp.classList.remove("given", "solved", "hinted", "conflict");
-    });
+    werteBrett = Array.from({ length: 9 }, () => Array(9).fill(0));
+    notizenBrett = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    zustandMaske = Array.from({ length: 9 }, () => Array(9).fill(""));
+
+    starteTimer(true);
+    rendereBrett();
     setStatus("Trage dein eigenes Sudoku ein und klicke danach auf „Ganzes Sudoku lösen“.", "");
   }
 
   function leeren() {
+    rundeAbgeschlossen = false;
     musterLoesung = null;
     vorgabeMaske = Array.from({ length: 9 }, () => Array(9).fill(false));
-    document.querySelectorAll(".cell").forEach(inp => {
-      inp.value = "";
-      inp.classList.remove("given", "solved", "hinted", "conflict");
-    });
+    werteBrett = Array.from({ length: 9 }, () => Array(9).fill(0));
+    notizenBrett = Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    zustandMaske = Array.from({ length: 9 }, () => Array(9).fill(""));
+
+    starteTimer(true);
+    rendereBrett();
     setStatus("Spielfeld geleert.", "");
   }
 
   async function sichereMusterLoesung() {
     if (musterLoesung) return musterLoesung;
 
-    const brett = leseBrett();
     const res = await fetch("/api/loesen", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brett })
+      body: JSON.stringify({ brett: werteBrett })
     });
     const data = await res.json();
     if (data.ok) {
@@ -538,7 +991,10 @@ HTML_PAGE = """
   }
 
   async function feldHilfe() {
-    if (markiereKonflikte()) return;
+    if (zaehleKonflikte() > 0) {
+      setStatus("Bitte behebe zuerst die Regelkonflikte.", "err");
+      return;
+    }
 
     const loesung = await sichereMusterLoesung();
     if (!loesung) {
@@ -546,17 +1002,14 @@ HTML_PAGE = """
       return;
     }
 
-    const brett = leseBrett();
     const offeneFelder = [];
-
-    document.querySelectorAll(".cell").forEach(inp => {
-      const r = parseInt(inp.dataset.r, 10);
-      const c = parseInt(inp.dataset.c, 10);
-      const aktuell = parseInt(inp.value, 10);
-      if (isNaN(aktuell) || aktuell !== loesung[r][c]) {
-        offeneFelder.push({ inp, r, c, zahl: loesung[r][c] });
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        if (werteBrett[r][c] !== loesung[r][c]) {
+          offeneFelder.push({ r, c, zahl: loesung[r][c] });
+        }
       }
-    });
+    }
 
     if (offeneFelder.length === 0) {
       pruefeObFertig();
@@ -564,25 +1017,34 @@ HTML_PAGE = """
     }
 
     const zufallsFeld = offeneFelder[Math.floor(Math.random() * offeneFelder.length)];
-    zufallsFeld.inp.value = String(zufallsFeld.zahl);
-    zufallsFeld.inp.classList.remove("solved", "conflict");
-    zufallsFeld.inp.classList.add("hinted");
+    werteBrett[zufallsFeld.r][zufallsFeld.c] = zufallsFeld.zahl;
+    notizenBrett[zufallsFeld.r][zufallsFeld.c].clear();
+    zustandMaske[zufallsFeld.r][zufallsFeld.c] = "hinted";
 
+    rendereBrett();
     setStatus(`Hilfe: In Zeile ${zufallsFeld.r + 1}, Spalte ${zufallsFeld.c + 1} wurde die ${zufallsFeld.zahl} offenbart.`, "warn");
     pruefeObFertig();
   }
 
   function pruefeFortschritt() {
-    if (markiereKonflikte()) return;
+    const konflikte = zaehleKonflikte();
+    if (konflikte > 0) {
+      setStatus(`Runde verloren: Es liegen ${konflikte} Regelkonflikt(e) vor.`, "err");
+      erfasseSpielErgebnis(false, `Regelkonflikte (${konflikte})`);
+      return;
+    }
     if (pruefeObFertig()) return;
     setStatus("Bisher keine Regelkonflikte gefunden – weiter so!", "ok");
   }
 
   async function allesLoesen() {
-    if (markiereKonflikte()) return;
+    if (zaehleKonflikte() > 0) {
+      setStatus("Es liegen Regelkonflikte vor – Runde als verloren gewertet.", "err");
+      erfasseSpielErgebnis(false, "Konflikt beim Auflösen");
+      return;
+    }
 
-    const brett = leseBrett();
-    const hatZahlen = brett.some(zeile => zeile.some(z => z !== 0));
+    const hatZahlen = werteBrett.some(zeile => zeile.some(z => z !== 0));
     if (!hatZahlen) {
       setStatus("Bitte gib zuerst Zahlen ein oder erstelle ein Sudoku.", "err");
       return;
@@ -593,7 +1055,7 @@ HTML_PAGE = """
     const res = await fetch("/api/loesen", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ brett })
+      body: JSON.stringify({ brett: werteBrett })
     });
     const data = await res.json();
 
@@ -604,23 +1066,27 @@ HTML_PAGE = """
 
     musterLoesung = data.loesung;
 
-    document.querySelectorAll(".cell").forEach(inp => {
-      const r = parseInt(inp.dataset.r, 10);
-      const c = parseInt(inp.dataset.c, 10);
-      const vorher = parseInt(inp.value, 10);
-      const geloest = data.loesung[r][c];
-
-      inp.value = String(geloest);
-      inp.classList.remove("solved", "conflict");
-      if (!vorgabeMaske[r][c] && !inp.classList.contains("hinted") && vorher !== geloest) {
-        inp.classList.add("solved");
+    for (let r = 0; r < 9; r++) {
+      for (let c = 0; c < 9; c++) {
+        const vorher = werteBrett[r][c];
+        const geloest = data.loesung[r][c];
+        werteBrett[r][c] = geloest;
+        notizenBrett[r][c].clear();
+        if (!vorgabeMaske[r][c] && zustandMaske[r][c] !== "hinted" && vorher !== geloest) {
+          zustandMaske[r][c] = "solved";
+        }
       }
-    });
+    }
 
+    rendereBrett();
     setStatus(data.nachricht, "ok");
+    if (aktuellesLevel !== "eigenes") {
+      erfasseSpielErgebnis(true, "Vollständig gelöst");
+    }
   }
 
   baueFeld();
+  rendereStatistik();
   neuesSudoku();
 </script>
 
